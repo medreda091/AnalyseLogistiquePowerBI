@@ -1,0 +1,122 @@
+// Mesures DAX du modèle AnalyseLogistiquePowerBI.
+// À créer une par une dans Power BI Desktop, dans une table vide "_Mesures"
+// (Accueil > Entrer des données, puis supprimer la colonne par défaut).
+// Points d'attention :
+// - tous les taux sont des divisions de sommes sur le contexte filtré,
+//   jamais des moyennes de taux mensuels : un taux annuel se calcule sur
+//   les totaux annuels, sinon les petits mois pèsent autant que décembre ;
+// - DIVIDE évite les erreurs de division par zéro sur les contextes
+//   vides (filtre sans ligne) ;
+// - ATemps, Incident et Conforme sont des indicateurs 0/1 portés par
+//   chaque livraison : leur somme donne un nombre de livraisons, leur
+//   moyenne un taux. Conforme est l'OTIF simplifié du modèle (à temps
+//   et sans incident) ;
+// - le retard moyen inclut les livraisons en avance (retard négatif) :
+//   il se lit avec le retard médian et le retard moyen des seuls
+//   retards, sinon les avances masquent les retards ;
+// - les mesures N-1 et cumul annuel exigent que DimMois soit marquée
+//   comme table de dates (colonne DateDebut).
+// Formats conseillés indiqués en commentaire au-dessus de chaque mesure.
+
+// Format : nombre entier, séparateur de milliers
+Livraisons =
+COUNTROWS(FaitsLivraisons)
+
+// Format : nombre entier, séparateur de milliers
+Colis =
+SUM(FaitsLivraisons[NbColis])
+
+// Format : monnaie, 0 décimale
+Coût de transport total =
+SUM(FaitsLivraisons[CoutTransport])
+
+// Format : monnaie, 0 décimale
+Valeur marchandise totale =
+SUM(FaitsLivraisons[ValeurMarchandise])
+
+// Part des livraisons arrivées au plus tard le jour promis.
+// Format : pourcentage, 1 décimale
+Taux de livraison à temps =
+DIVIDE(SUM(FaitsLivraisons[ATemps]), [Livraisons])
+
+// OTIF simplifié : à temps et sans incident (avarie, perte...).
+// Format : pourcentage, 1 décimale
+Taux OTIF =
+DIVIDE(SUM(FaitsLivraisons[Conforme]), [Livraisons])
+
+// Part des livraisons avec incident.
+// Format : pourcentage, 2 décimales
+Taux d'incident =
+DIVIDE(SUM(FaitsLivraisons[Incident]), [Livraisons])
+
+// Retard moyen toutes livraisons confondues, avances incluses.
+// Format : nombre décimal, 2 décimales
+Retard moyen (jours) =
+AVERAGE(FaitsLivraisons[RetardJours])
+
+// Retard médian : robuste aux gros retards, contrairement à la moyenne.
+// Format : nombre décimal, 1 décimale
+Retard médian (jours) =
+MEDIAN(FaitsLivraisons[RetardJours])
+
+// Ampleur moyenne des retards, sur les seules livraisons en retard.
+// Format : nombre décimal, 2 décimales
+Retard moyen des retards (jours) =
+CALCULATE(
+    AVERAGE(FaitsLivraisons[RetardJours]),
+    FaitsLivraisons[RetardJours] > 0
+)
+
+// Délai promis moyen, pour comparer les promesses entre zones et types.
+// Format : nombre décimal, 2 décimales
+Délai promis moyen (jours) =
+AVERAGE(FaitsLivraisons[DelaiPromisJours])
+
+// Coût moyen d'une livraison.
+// Format : monnaie, 2 décimales
+Coût par livraison =
+DIVIDE([Coût de transport total], [Livraisons])
+
+// Coût moyen rapporté au colis : neutralise les envois multi-colis.
+// Format : monnaie, 2 décimales
+Coût par colis =
+DIVIDE([Coût de transport total], [Colis])
+
+// Coût moyen rapporté au poids transporté.
+// Format : monnaie, 2 décimales
+Coût par kg =
+DIVIDE([Coût de transport total], SUM(FaitsLivraisons[PoidsKg]))
+
+// Poids du transport dans la valeur livrée.
+// Format : pourcentage, 1 décimale
+Part du transport dans la valeur =
+DIVIDE([Coût de transport total], [Valeur marchandise totale])
+
+// Part du contexte courant (transporteur, zone...) dans les livraisons.
+// Format : pourcentage, 1 décimale
+Part des livraisons =
+DIVIDE(
+    [Livraisons],
+    CALCULATE([Livraisons], ALL(FaitsLivraisons))
+)
+
+// Livraisons de la même période l'année précédente.
+// Format : nombre entier, séparateur de milliers
+Livraisons N-1 =
+CALCULATE([Livraisons], SAMEPERIODLASTYEAR(DimMois[DateDebut]))
+
+// Taux à temps de la même période l'année précédente : c'est la mesure
+// qui rend la dégradation d'un transporteur visible en un coup d'œil.
+// Format : pourcentage, 1 décimale
+Taux à temps N-1 =
+CALCULATE([Taux de livraison à temps], SAMEPERIODLASTYEAR(DimMois[DateDebut]))
+
+// Écart de taux à temps par rapport à N-1, en points.
+// Format : pourcentage, 1 décimale
+Écart taux à temps N-1 =
+[Taux de livraison à temps] - [Taux à temps N-1]
+
+// Livraisons cumulées depuis le début de l'année.
+// Format : nombre entier, séparateur de milliers
+Livraisons cumul annuel =
+CALCULATE([Livraisons], DATESYTD(DimMois[DateDebut]))
