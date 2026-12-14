@@ -1,0 +1,7 @@
+TransporteurId,Transporteur,Segment
+1,TransRapide,Express
+2,ColisNord,Standard
+3,ExpressRoute,Express
+4,FretSud,Standard
+5,LivraisonPlus,Point relais
+6,HexaColis,Économique
