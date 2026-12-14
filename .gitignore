@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Power BI : les fichiers de travail personnels ne sont pas versionnés
+*.pbix
+*.pbit
+
+# Divers
+.DS_Store
+.idea/
+.vscode/
